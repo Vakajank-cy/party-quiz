@@ -1,0 +1,32 @@
+name: Release
+# Run by hand: Actions > Release > Run workflow. It makes a release that people can download.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number
+        default: 1.0.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.20'
+      - name: Build for every system
+        run: |
+          mkdir -p out
+          build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w" -o "$3" .; }
+          build windows amd64 out/Party-Quiz-Windows.exe
+          pack() { build "$1" "$2" "Party Quiz"; zip -q "out/Party-Quiz-$3.zip" "Party Quiz"; }
+          pack darwin amd64 mac-intel
+          pack darwin arm64 mac-arm64
+          pack linux amd64 linux
+      - run: gh release create "v$VERSION" out/* --title "Party Quiz $VERSION" --notes "Pick the file for your computer. How to open it is in the README."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
